@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BNB Miner</title>
+<meta name="claude:search" content="Application web pour miner du token MINE en déposant du BNB sur un contrat BNBMiner (BNB Chain). On connecte son wallet, on dépose ou retire du BNB et on récupère ses récompenses, avec un compteur qui avance en direct. Similaire à un farm de type MasterChef ou PancakeSwap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{
+  --bg:#e8edf2; --panel:#f7f9fb; --ink:#14213d; --muted:#5b6b82; --line:#c9d3df;
+  --accent:#f0b90b; --on-accent:#14213d; --ok:#14705f; --bad:#b3261e;
+  color-scheme:light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1826; --panel:#182436; --ink:#e8eef7; --muted:#93a3bb; --line:#2b3b54;
+    --accent:#f0b90b; --on-accent:#14213d; --ok:#4cc9a8; --bad:#ff8a80; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1826; --panel:#182436; --ink:#e8eef7; --muted:#93a3bb; --line:#2b3b54;
+  --accent:#f0b90b; --on-accent:#14213d; --ok:#4cc9a8; --bad:#ff8a80; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+h1{font-size:1.25rem;font-weight:800;margin:0;letter-spacing:-.01em}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;padding:12px 16px;font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn-main{background:var(--accent);color:var(--on-accent)}
+.btn-alt{background:transparent;border:1.5px solid var(--ink)}
+.btn-small{padding:8px 12px;font-size:.875rem;background:var(--panel);border:1px solid var(--line)}
+.meter{background:var(--ink);color:var(--bg);border-radius:20px;padding:24px 20px;margin-bottom:12px}
+.meter small{display:block;color:inherit;opacity:.7;font-size:.875rem}
+.meter .num{font-size:clamp(2rem,11vw,2.9rem);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;word-break:break-all}
+.meter .unit{font-size:1rem;font-weight:600;opacity:.8;margin-left:6px}
+.meter button{margin-top:16px;width:100%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+dl{margin:0;display:grid;gap:10px}
+dl div{display:flex;justify-content:space-between;gap:12px}
+dt{color:var(--muted)} dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.field{display:flex;gap:8px;margin-bottom:12px}
+input{flex:1;min-width:0;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#status{min-height:1.4em;font-size:.9rem;color:var(--muted);word-break:break-word}
+#status.err{color:var(--bad)} #status.ok{color:var(--ok)}
+details summary{cursor:pointer;font-weight:600}
+details input{width:100%;margin-top:10px;font-size:.8rem}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>BNB Miner</h1>
+    <button id="connect" class="btn-small">Connecter le wallet</button>
+  </header>
+
+  <section class="meter" aria-live="off">
+    <small>Récompenses à récupérer</small>
+    <div><span class="num" id="pending">0.000000</span><span class="unit">MINE</span></div>
+    <button id="claim" class="btn-main" disabled>Récupérer les MINE</button>
+  </section>
+
+  <section class="panel">
+    <dl>
+      <div><dt>Votre dépôt</dt><dd id="staked">–</dd></div>
+      <div><dt>Total du pool</dt><dd id="total">–</dd></div>
+      <div><dt>Émission par bloc</dt><dd id="rate">–</dd></div>
+      <div><dt>Votre solde</dt><dd id="bal">–</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <div class="field">
+      <input id="amount" inputmode="decimal" placeholder="Montant en BNB" autocomplete="off" aria-label="Montant en BNB">
+      <button id="max" class="btn-small" title="Remplir avec tout votre dépôt">Mon dépôt</button>
+    </div>
+    <div class="row">
+      <button id="deposit" class="btn-main" disabled>Déposer</button>
+      <button id="withdraw" class="btn-alt" disabled>Retirer</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <details id="cfg">
+      <summary>Adresse du contrat</summary>
+      <input id="addr" placeholder="0x… (adresse de BNBMiner)" spellcheck="false" aria-label="Adresse du contrat BNBMiner">
+      <p class="note">Collez l’adresse affichée par le script de déploiement. Elle est mémorisée sur cet appareil.</p>
+    </details>
+  </section>
+
+  <p class="note">Réseaux pris en charge : BNB Smart Chain (56) et testnet (97). Commencez par le testnet. Aucun rendement n’est garanti : MINE n’a de valeur que si un marché existe.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+<script>
+(function(){
+  const ABI=[
+    "function deposit() payable","function withdraw(uint256)","function claim()",
+    "function pendingReward(address) view returns (uint256)",
+    "function users(address) view returns (uint256 amount,uint256 rewardDebt)",
+    "function totalStaked() view returns (uint256)","function rewardPerBlock() view returns (uint256)"
+  ];
+  const CHAINS={
+    97:{hex:"0x61",name:"BNB testnet",rpc:"https://data-seed-prebsc-1-s1.bnbchain.org:8545",scan:"https://testnet.bscscan.com/tx/",cur:"tBNB"},
+    56:{hex:"0x38",name:"BNB Chain",rpc:"https://bsc-dataseed.bnbchain.org",scan:"https://bscscan.com/tx/",cur:"BNB"}
+  };
+  const BLOCK_S=3;
+  const $=id=>document.getElementById(id);
+  let provider,signer,user,contract,chainId,snap=null,tickBase=null;
+  let eth=null;const findEth=()=>window.ethereum||(window.tokenpocket&&window.tokenpocket.ethereum)||null;
+
+  const fmt=(v,d=4)=>{const s=ethers.utils.formatEther(v);const [w,f=""]=s.split(".");return w+"."+(f+"0".repeat(d)).slice(0,d)};
+  function say(msg,cls){const s=$("status");s.textContent=msg;s.className=cls||""}
+  function store(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+  function load(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+
+  $("addr").value=load("bnbminer:addr");
+  if(!$("addr").value) $("cfg").open=true;
+  $("addr").addEventListener("change",()=>{store("bnbminer:addr",$("addr").value.trim());setup()});
+
+  function enable(on){["claim","deposit","withdraw"].forEach(i=>$(i).disabled=!on)}
+
+  async function connect(){
+    eth=findEth();if(!eth){say("Recherche du wallet…");await new Promise(r=>setTimeout(r,1500));eth=findEth()}
+    if(!eth){say("Aucun wallet détecté. Ouvrez cette page dans le navigateur DApp de TokenPocket (onglet Découvrir) en collant le lien.","err");return}
+    try{
+      provider=new ethers.providers.Web3Provider(eth,"any");
+      await eth.request({method:"eth_requestAccounts"});
+      signer=provider.getSigner();
+      user=await signer.getAddress();
+      $("connect").textContent=user.slice(0,6)+"…"+user.slice(-4);
+      eth.on&&eth.on("chainChanged",()=>location.reload());
+      eth.on&&eth.on("accountsChanged",()=>location.reload());
+      await setup();
+    }catch(e){say("Connexion impossible : "+((e&&e.message)||JSON.stringify(e))+(e&&e.code?" (code "+e.code+")":""),"err")}
+  }
+
+  async function switchChain(id){
+    const c=CHAINS[id];
+    try{await eth.request({method:"wallet_switchEthereumChain",params:[{chainId:c.hex}]})}
+    catch(e){
+      if(e.code===4902){
+        await eth.request({method:"wallet_addEthereumChain",params:[{chainId:c.hex,chainName:c.name,rpcUrls:[c.rpc],nativeCurrency:{name:c.cur,symbol:c.cur,decimals:18}}]});
+      }else throw e;
+    }
+  }
+
+  async function setup(){
+    if(!signer) return;
+    const net=await provider.getNetwork(); chainId=net.chainId;
+    if(!CHAINS[chainId]){
+      say("Réseau non pris en charge. Passage au testnet BNB…");
+      try{await switchChain(97)}catch(e){say("Changez de réseau dans votre wallet (BNB ou BNB testnet).","err")}
+      return;
+    }
+    const a=$("addr").value.trim();
+    if(!ethers.utils.isAddress(a)){say("Renseignez l’adresse du contrat BNBMiner.","err");$("cfg").open=true;enable(false);return}
+    contract=new ethers.Contract(a,ABI,signer);
+    enable(true);
+    say("Connecté sur "+CHAINS[chainId].name+".","ok");
+    refresh();
+  }
+
+  async function refresh(){
+    if(!contract) return;
+    try{
+      const [u,pend,tot,rate,bal]=await Promise.all([
+        contract.users(user),contract.pendingReward(user),contract.totalStaked(),
+        contract.rewardPerBlock(),provider.getBalance(user)
+      ]);
+      snap={staked:u.amount,pending:pend,total:tot,rate:rate};
+      tickBase={t:Date.now(),pending:pend};
+      $("staked").textContent=fmt(u.amount)+" "+CHAINS[chainId].cur;
+      $("total").textContent=fmt(tot)+" "+CHAINS[chainId].cur;
+      $("rate").textContent=fmt(rate,2)+" MINE";
+      $("bal").textContent=fmt(bal)+" "+CHAINS[chainId].cur;
+    }catch(e){say("Lecture impossible : vérifiez l’adresse du contrat et le réseau.","err")}
+  }
+
+  // Le compteur avance entre deux lectures, selon votre part du pool.
+  function tick(){
+    if(!snap||!tickBase){return}
+    let est=tickBase.pending;
+    if(snap.total.gt(0)&&snap.staked.gt(0)){
+      const blocks=(Date.now()-tickBase.t)/1000/BLOCK_S;
+      const perSec=snap.rate.mul(snap.staked).div(snap.total);
+      est=est.add(perSec.mul(Math.floor(blocks*1000)).div(1000));
+    }
+    $("pending").textContent=fmt(est,6);
+  }
+
+  async function run(fn,label){
+    if(!contract) return;
+    enable(false);
+    try{
+      say(label+" : confirmez dans votre wallet…");
+      const tx=await fn();
+      const link=CHAINS[chainId].scan+tx.hash;
+      say(label+" envoyé. En attente de confirmation… "+link);
+      await tx.wait();
+      say(label+" confirmé.","ok");
+      $("amount").value="";
+    }catch(e){
+      const m=(e.error&&e.error.message)||e.reason||e.message||"Transaction refusée";
+      say(label+" impossible : "+m,"err");
+    }
+    enable(true); refresh();
+  }
+
+  function amountWei(){
+    try{const v=ethers.utils.parseEther(($("amount").value||"").replace(",","."));return v.gt(0)?v:null}
+    catch(e){return null}
+  }
+
+  $("connect").onclick=connect;
+  $("deposit").onclick=()=>{const v=amountWei();if(!v)return say("Montant invalide.","err");run(()=>contract.deposit({value:v}),"Dépôt")};
+  $("withdraw").onclick=()=>{const v=amountWei();if(!v)return say("Montant invalide.","err");run(()=>contract.withdraw(v),"Retrait")};
+  $("claim").onclick=()=>run(()=>contract.claim(),"Récupération");
+  $("max").onclick=async()=>{
+    if(!snap) return;
+    // Retrait : tout le dépôt. Dépôt : solde moins une marge pour les frais.
+    $("amount").value=ethers.utils.formatEther(snap.staked);
+  };
+
+  setInterval(refresh,10000);
+  setInterval(tick,250);
+})();
+</script>
+</body>
+</html>
